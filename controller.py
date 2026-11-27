@@ -15,7 +15,8 @@ from mnemonic import Mnemonic
 from pysatochip.CardConnector import (CardConnector, UninitializedSeedError, UnexpectedSW12Error, PinBlockedError,
                                       UnsupportedFeatureError)
 from pysatochip.JCconstants import STATE_SEALED, STATE_UNSEALED, STATE_UNINITIALIZED, DIC_CODE_BY_ASSET, SIZE_CONTRACT, \
-    SIZE_TOKENID, SIZE_DATA, SIZE_UNLOCK_COUNTER, SIZE_UNLOCK_SECRET
+    SIZE_TOKENID, SIZE_DATA, SIZE_UNLOCK_COUNTER, SIZE_UNLOCK_SECRET, SEEDKEEPER_PASSWORD_SUBTYPE_LABEL_WITH_META
+from pysatochip.CardDataParser import encode_password_label
 from pycryptotools.coins import UnsupportedCoin, Bitcoin, BitcoinCash, Litecoin, Ethereum, EthereumClassic, \
     Counterparty, Polygon
 
@@ -659,7 +660,8 @@ class Controller:
             result['url'] = ''
 
             # raw secret field
-            # [password_size(1b) | password_bytes | login_size(1b) | login_bytes | url_size(1b) | url_bytes ]
+            # subtype 0x00: [password_size(1b) | password_bytes | login_size(1b) | login_bytes | url_size(1b) | url_bytes ]
+            # subtype 0x01: [password_size(1b) | password_bytes ], login & url are in the label (see below)
             secret_bytes = binascii.unhexlify(secret_dict['secret'])
             offset = 0
             password_size = secret_bytes[offset]
@@ -694,6 +696,13 @@ class Controller:
                 offset += url_size
             else:
                 result['url'] = ""
+
+            # subtype SEEDKEEPER_PASSWORD_SUBTYPE_LABEL_WITH_META: login & url are stored in the label
+            # (parsed by pysatochip into 'label_dict')
+            label_dict = secret_dict.get('label_dict')
+            if label_dict is not None:
+                result['login'] = label_dict['login']
+                result['url'] = label_dict['url']
 
             return result
 
@@ -905,37 +914,33 @@ class Controller:
         mnemonic = Mnemonic("english").generate(strength=strength)
         return mnemonic
 
-    def import_password(self, label: str, password: str, login: str, url: str = None):
+    def import_password(self, label: str, password: str, login: str = "", url: str = ""):
+        """Import a password with subtype SEEDKEEPER_PASSWORD_SUBTYPE_LABEL_WITH_META:
+        label (descriptor), login and url are stored in the secret header label, so they
+        can be listed without exporting the secret, which only holds the password."""
         logger.debug("import_password start")
+        label = label or ""
+        login = login or ""
+        url = url or ""
 
         # perform some checks
         # exceptions should be managed in the calling method
-        if not label:
-            raise ValueError("The label field is mandatory.")
+        if not (label or login or url):
+            raise ValueError("At least one of the label, login or url fields is required.")
         if not password:
             raise ValueError("No password provided!")
-
-        if len(label.encode('utf-8')) > 127:
-            logger.debug(f"Label is too long (max 127 bytes):  {len(label.encode('utf-8'))}")
-            raise ValueError("Label is too long (max 127 bytes)!")
 
         if len(password.encode('utf-8')) > 255:
             raise ValueError("Password is too long (max 255 bytes)!")
 
-        if login:
-            if len(login.encode('utf-8')) > 255:
-                raise ValueError("Login is too long (max 255 bytes)!")
-
-        if url:
-            if len(url.encode('utf-8')) > 255:
-                raise ValueError("Url is too long (max 255 bytes)!")
+        # encode label: [label_size(1b) | label | login_size(1b) | login | url_size(1b) | url]
+        try:
+            label_list = encode_password_label(label, login, url)
+        except ValueError:
+            raise ValueError("Label, login and url are too long (max 124 bytes in total)!")
 
         # encode secret
         secret_encoded = bytes([len(password.encode('utf-8'))]) + password.encode('utf-8')
-        if login != "":
-            secret_encoded += bytes([len(login.encode('utf-8'))]) + login.encode('utf-8')
-        if url != "":
-            secret_encoded += bytes([len(url.encode('utf-8'))]) + url.encode('utf-8')
 
         # for v1, secret size is limited to 255 bytes
         if self.card_status.get('protocol_version') < 2:
@@ -944,9 +949,10 @@ class Controller:
 
         # create dict object for import
         secret_type = TYPE_PASSWORD  # password
+        secret_subtype = SEEDKEEPER_PASSWORD_SUBTYPE_LABEL_WITH_META
         export_rights = 0x01  # export in plaintext allowed by default
         secret_dic = {
-            'header': self.cc.make_header(secret_type, export_rights, label),
+            'header': self.cc.make_header(secret_type, export_rights, label_list, subtype=secret_subtype),
             'secret_list': list(secret_encoded)
         }
 
@@ -965,10 +971,13 @@ class Controller:
         # update secret_headers if it is already populated and set flag
         # if secret_headers is None, we will have to regenerate it completely
         if self.view.secret_headers is not None:
+            # same 'label' & 'label_dict' as pysatochip's parse_seedkeeper_header()
+            label_dict = {'descriptor': label, 'login': login, 'url': url}
             secret_header = {
-                'label': label,
+                'label': '|'.join(v for v in label_dict.values() if v),
+                'label_dict': label_dict,
                 'type': secret_type,
-                'subtype': 0x00,
+                'subtype': secret_subtype,
                 'export_rights': export_rights,
                 'id': sid,
                 'fingerprint': fingerprint

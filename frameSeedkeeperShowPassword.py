@@ -34,9 +34,11 @@ class FrameSeedkeeperShowPasswordSecret(customtkinter.CTkFrame):
             rely = 0.15
 
             # Create field for label login, url and password
+            self.label_label_rely = rely
             self.label_label = master.create_label("Label:", frame=self)
             self.label_label.place(relx=0.05, rely=rely, anchor="nw")
             rely += 0.05
+            self.label_entry_rely = rely
             self.label_entry = master.create_entry(frame=self)
             self.label_entry.place(relx=0.05, rely=rely, anchor="nw")
             rely += 0.08
@@ -118,11 +120,28 @@ class FrameSeedkeeperShowPasswordSecret(customtkinter.CTkFrame):
         else:
             secret = self.master.controller.decode_password(secret)
 
+        # update label, login & url
+        label_dict = secret.get('label_dict')
+        if label_dict is not None:
+            # subtype 0x01: label, login & url are stored in the header label,
+            # so they are available even if the password cannot be exported
+            label = label_dict['descriptor']
+            login = label_dict['login']
+            url = label_dict['url']
+        else:
+            # subtype 0x00: login & url are stored in the secret (decoded above)
+            label = secret.get('label', "")
+            login = secret.get('login', "")
+            url = secret.get('url', "")
         # update label
-        label = secret.get('label', "")
-        update_entry(self.label_entry, label)
+        if label == "":
+            self.label_label.place_forget()
+            self.label_entry.place_forget()
+        else:
+            self.label_label.place(relx=0.05, rely=self.label_label_rely)
+            self.label_entry.place(relx=0.05, rely=self.label_entry_rely)
+            update_entry(self.label_entry, label)
         # update login (opt)
-        login = secret.get('login', "")
         if login == "":
             self.login_label.place_forget()
             self.login_entry.place_forget()
@@ -131,7 +150,6 @@ class FrameSeedkeeperShowPasswordSecret(customtkinter.CTkFrame):
             self.login_entry.place(relx=0.05, rely=self.login_entry_rely)
             update_entry(self.login_entry, login)
         # update url (opt)
-        url = secret.get('url', "")
         if url == "":
             self.url_label.place_forget()
             self.url_entry.place_forget()

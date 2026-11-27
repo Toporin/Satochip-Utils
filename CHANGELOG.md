@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+# [0.4.3]
+
+Uses pysatochip v0.18.10.
+
+## Seedkeeper
+
+- **New password format:** passwords are now saved with subtype 0x01, which stores the label, login and url in the secret header and only the password in the secret. Login and url therefore appear in the password details even when the password cannot be exported. Older applications show such labels with control characters.
+- The label is no longer mandatory when saving a password, but at least one of label, login or url must be set (124 bytes max in total, previously 127 bytes for the label alone).
+- Passwords saved in the previous format (subtype 0x00, login and url in the secret) are still displayed as before.
+
 # [0.4.2]
 
 Uses pysatochip v0.18.9.

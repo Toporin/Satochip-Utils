@@ -15,7 +15,7 @@ from FrameSeedkeeperGenerateSecretSelectType import FrameSeedkeeperGenerateSecre
 from applicationMode import ApplicationMode
 import constants
 from constants import TYPE_PUBKEY, TYPE_DATA, TYPE_DESCRIPTOR, TYPE_2FA_SECRET, TYPE_ELECTRUM_MNEMONIC, \
-    TYPE_BIP39_MNEMONIC, TYPE_MASTERSEED, TYPE_PASSWORD
+    TYPE_BIP39_MNEMONIC, TYPE_MASTERSEED, TYPE_PASSWORD, TYPE_MASTER_PASSWORD
 from controller import Controller
 from frameCardAbout import FrameCardAbout
 from frameCardAuthenticity import FrameCardAuthenticity
@@ -52,6 +52,7 @@ from frameSeedkeeperImportPassword import FrameSeedkeeperImportPassword
 from frameSeedkeeperImportSecret import FrameSeedkeeperImportSecret
 from frameSeedkeeperImportSimpleSecret import FrameSeedkeeperImportSimpleSecret
 from frameSeedkeeperListSecrets import FrameSeedkeeperListSecrets
+from frameSeedkeeperShowMasterPassword import FrameSeedkeeperShowMasterPassword
 from frameSeedkeeperShowMnemonic import FrameSeedkeeperShowMnemonic
 from frameSeedkeeperShowPassword import FrameSeedkeeperShowPasswordSecret
 from frameSeedkeeperShowSimpleSecret import FrameSeedkeeperShowSecret
@@ -123,6 +124,7 @@ class View(customtkinter.CTk):
             self.seedkeeper_show_password_frame = None
             self.seedkeeper_show_mnemonic_frame = None
             self.seedkeeper_show_simple_secret_frame = None
+            self.seedkeeper_show_master_password_frame = None
             # seedkeeper generate secret
             self.seedkeeper_generate_secret_frame = None
             self.seedkeeper_generate_mnemonic_frame = None
@@ -933,6 +935,8 @@ class View(customtkinter.CTk):
         # show secret according to type
         if secret_header['type'] == TYPE_PASSWORD:
             self.show_password_secret(secret)
+        elif secret_header['type'] == TYPE_MASTER_PASSWORD:
+            self.show_master_password_secret(secret)
         elif secret_header['type'] == TYPE_MASTERSEED:
             if secret['subtype'] == 0x00:
                 # masterseed only (no mnemonic provided)
@@ -965,6 +969,12 @@ class View(customtkinter.CTk):
             self.seedkeeper_show_mnemonic_frame = FrameSeedkeeperShowMnemonic(self)
         self.seedkeeper_show_mnemonic_frame.update_frame(secret)
         self.seedkeeper_show_mnemonic_frame.tkraise()
+
+    def show_master_password_secret(self, secret):
+        if self.seedkeeper_show_master_password_frame is None:
+            self.seedkeeper_show_master_password_frame = FrameSeedkeeperShowMasterPassword(self)
+        self.seedkeeper_show_master_password_frame.update_frame(secret)
+        self.seedkeeper_show_master_password_frame.tkraise()
 
     def show_simple_secret(self, secret):
         if self.seedkeeper_show_simple_secret_frame is None:

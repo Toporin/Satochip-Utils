@@ -21,8 +21,10 @@ from pycryptotools.coins import UnsupportedCoin, Bitcoin, BitcoinCash, Litecoin,
     Counterparty, Polygon
 
 from constants import INS_DIC, RES_DIC, TYPE_PASSWORD, TYPE_MASTERSEED, TYPE_DATA, TYPE_DESCRIPTOR, TYPE_PUBKEY, \
-    TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_2FA_SECRET, TYPE_DIC, DEBUG_ADDR, STATUS_DIC, STATUS_COLOR_DIC, \
+    TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_2FA_SECRET, TYPE_MASTER_PASSWORD, TYPE_DIC, DEBUG_ADDR, \
+    STATUS_DIC, STATUS_COLOR_DIC, \
     COIN_DICT, NDEF_MIN_PROTOCOL_VERSION, NDEF_POLICY_DISABLED, NDEF_POLICY_STATIC, NDEF_POLICY_DYNAMIC, NDEF_EMPTY_TAG
+import passwordDerivation
 from utils import get_config_path, get_master_fingerprint, bip39_mnemonic_to_seed, electrum_mnemonic_to_seed, \
     ndef_describe
 
@@ -621,6 +623,42 @@ class Controller:
                 "./pictures_db/error_popup_red.png"
             )
 
+    def seedkeeper_derive_password(self, sid: int, domain: str, login: str, counter: int,
+                                   ptype: int, length: int) -> str:
+        """Derive a password from the master password secret 'sid' (type 0x91).
+
+        The card computes HMAC-SHA512(key=salt, message=master_password), with
+        salt = "pwgen-v1" | SHA256(domain) | SHA256(login) | counter (8 bytes, big endian),
+        then the 64 bytes are rendered as a password string (ptype 1-15, character set mask)
+        or a BIP39 mnemonic (ptype 0). See passwordDerivation.py.
+        Raises ValueError (invalid parameters) or another Exception (card error).
+        Nothing is stored: neither the parameters nor the derived password.
+        """
+        logger.debug(f"seedkeeper_derive_password for secret id: {sid}")  # do not log domain/login
+        passwordDerivation.validate_params(domain, login, counter, ptype, length)
+        salt = passwordDerivation.build_salt(domain, login, counter)
+
+        # no need to verify PIN, it has already been done previously
+        # pysatochip verifies the card signature on the derived bytes, and raises if it does not match
+        response, sw1, sw2, dic = self.cc.seedkeeper_derive_master_password(salt, sid)
+        sw = 256 * sw1 + sw2
+        if sw == 0x9000:
+            derived = bytes(dic['derived_data_list'])
+            return passwordDerivation.render(derived, ptype, length)
+        elif sw == 0x9C31:
+            raise UnexpectedSW12Error(
+                "Derivation not allowed by the export policy of this master password (code 0x9C31).\n"
+                "Only master passwords with plaintext export allowed can be derived.")
+        elif sw == 0x9C08:
+            raise UnexpectedSW12Error("Secret not found (code 0x9C08)")
+        elif sw == 0x6D00:
+            raise UnsupportedFeatureError(
+                "Password derivation is not supported by this card (code 0x6D00)")
+        elif sw == 0x9C06:
+            raise UnexpectedSW12Error("PIN required: please reinsert the card and unlock it (code 0x9C06)")
+        else:
+            raise UnexpectedSW12Error(f"Unexpected error during password derivation (code {hex(sw)})")
+
     ########################
     """ DECODING SECRETS """
     ########################
@@ -647,6 +685,8 @@ class Controller:
             return self.decode_2fa(secret)
         elif secret['type'] == TYPE_PUBKEY:
             return self.decode_pubkey(secret)
+        elif secret['type'] == TYPE_MASTER_PASSWORD:
+            return self.decode_master_password(secret)
         else:
             return self.decode_default(secret)
 
@@ -824,6 +864,12 @@ class Controller:
     def decode_pubkey(self, secret_dict: Dict[str, Any]) -> Dict[str, Any]:
         result = self.decode_1byte_secret(secret_dict)
         result["pubkey"] = result["secret_decoded"]
+        return result
+
+    def decode_master_password(self, secret_dict: Dict[str, Any]) -> Dict[str, Any]:
+        # secret data is [size(1) | master_password]
+        result = self.decode_1byte_secret(secret_dict)
+        result["master_password"] = result["secret_decoded"]
         return result
 
     def decode_data(self, secret_dict: Dict[str, Any]) -> Dict[str, Any]:

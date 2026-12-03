@@ -13,6 +13,8 @@ Uses pysatochip v0.18.10.
 - **New password format:** passwords are now saved with subtype 0x01, which stores the label, login and url in the secret header and only the password in the secret. Login and url therefore appear in the password details even when the password cannot be exported. Older applications show such labels with control characters.
 - The label is no longer mandatory when saving a password, but at least one of label, login or url must be set (124 bytes max in total, previously 127 bytes for the label alone).
 - Passwords saved in the previous format (subtype 0x00, login and url in the secret) are still displayed as before.
+- **Master passwords (type 0x91):** new details screen showing the label, fingerprint and master password (hex, hidden by default).
+- **Password derivation:** the new 'Derive password' button opens a window that derives a password from a master password, from a domain, a login and a counter: the card computes HMAC-SHA512 of the master password with the salt `"pwgen-v1" | SHA256(domain) | SHA256(login) | counter (8 bytes)`. The 64 bytes are rendered as a password (4 to 64 characters, LessPass rendering, with a choice of character sets) or a BIP39 mnemonic (12, 18 or 24 words). Derived passwords are the same as Seedkeeper-Agent's. Nothing is saved: neither the parameters nor the derived password.
 
 # [0.4.2]
 

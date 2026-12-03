@@ -45,6 +45,8 @@ Flat layout — all application modules live at the repo root (no Python package
 - `constants.py` — UI colors, coin/Slip44 dicts, Seedkeeper secret type / instruction /
   response dictionaries, debug addresses.
 - `utils.py` — helpers: config path resolution, images, QR codes, entry/textbox visibility.
+- `passwordDerivation.py` — pure functions for passwords derived from a Seedkeeper master password
+  (salt, LessPass/BIP39 rendering). Must stay byte-compatible with Seedkeeper-Agent's `derivation.py`.
 - `frame*.py` — one module per screen, each defining a `customtkinter.CTkFrame` subclass.
   Naming conventions:
   - `frameCard*` — card settings screens (setup PIN, change PIN, edit label, switch NFC,

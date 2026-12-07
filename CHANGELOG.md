@@ -15,6 +15,7 @@ Uses pysatochip v0.18.10.
 - Passwords saved in the previous format (subtype 0x00, login and url in the secret) are still displayed as before.
 - **Master passwords (type 0x91):** new details screen showing the label, fingerprint and master password (hex, hidden by default).
 - **Password derivation:** the new 'Derive password' button opens a window that derives a password from a master password, from a domain, a login and a counter: the card computes HMAC-SHA512 of the master password with the salt `"pwgen-v1" | SHA256(domain) | SHA256(login) | counter (8 bytes)`. The 64 bytes are rendered as a password (4 to 64 characters, LessPass rendering, with a choice of character sets) or a BIP39 mnemonic (12, 18 or 24 words). Derived passwords are the same as Seedkeeper-Agent's. Nothing is saved: neither the parameters nor the derived password.
+- **Credit cards (type 0xC2):** new 'Credit card' type in 'Import secret' (label, cardholder name, card number, expiry date and security code). The label, cardholder name and first and last 4 digits of the number are stored in the secret header, so the secret list shows e.g. `Perso - John Doe - 4111 **** **** 1111` without exporting anything; the number, expiry date (MMYY) and security code are stored in the secret (digits as packed BCD). New details screen: the card fields are hidden by default (Show/Hide button), each with its own QR code and copy buttons. Compatible with Seedkeeper-Agent.
 
 # [0.4.2]
 

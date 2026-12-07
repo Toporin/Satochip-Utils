@@ -39,7 +39,7 @@ class FrameSeedkeeperImportSecret(customtkinter.CTkFrame):
 
             self.secret_type, self.secret_type_menu = master.create_option_list(
                 self,
-                ["Mnemonic seedphrase", "Password", "Wallet descriptor", "Data"],
+                ["Mnemonic seedphrase", "Password", "Wallet descriptor", "Data", "Credit card"],
                 width=555
             )
             self.secret_type_menu.place(relx=0.05, rely=0.40, anchor="w")
@@ -54,6 +54,8 @@ class FrameSeedkeeperImportSecret(customtkinter.CTkFrame):
                     master.show_import_descriptor()
                 elif selected_type == "Data":
                     master.show_import_data()
+                elif selected_type == "Credit card":
+                    master.show_import_credit_card()
                 else:
                     master.show("ERROR", "Please select a secret type", "Ok")
 

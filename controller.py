@@ -21,9 +21,11 @@ from pycryptotools.coins import UnsupportedCoin, Bitcoin, BitcoinCash, Litecoin,
     Counterparty, Polygon
 
 from constants import INS_DIC, RES_DIC, TYPE_PASSWORD, TYPE_MASTERSEED, TYPE_DATA, TYPE_DESCRIPTOR, TYPE_PUBKEY, \
-    TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_2FA_SECRET, TYPE_MASTER_PASSWORD, TYPE_DIC, DEBUG_ADDR, \
+    TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_2FA_SECRET, TYPE_MASTER_PASSWORD, TYPE_CREDIT_CARD, TYPE_DIC, \
+    DEBUG_ADDR, \
     STATUS_DIC, STATUS_COLOR_DIC, \
     COIN_DICT, NDEF_MIN_PROTOCOL_VERSION, NDEF_POLICY_DISABLED, NDEF_POLICY_STATIC, NDEF_POLICY_DYNAMIC, NDEF_EMPTY_TAG
+import creditCard
 import passwordDerivation
 from utils import get_config_path, get_master_fingerprint, bip39_mnemonic_to_seed, electrum_mnemonic_to_seed, \
     ndef_describe
@@ -687,6 +689,8 @@ class Controller:
             return self.decode_pubkey(secret)
         elif secret['type'] == TYPE_MASTER_PASSWORD:
             return self.decode_master_password(secret)
+        elif secret['type'] == TYPE_CREDIT_CARD:
+            return self.decode_credit_card(secret)
         else:
             return self.decode_default(secret)
 
@@ -870,6 +874,33 @@ class Controller:
         # secret data is [size(1) | master_password]
         result = self.decode_1byte_secret(secret_dict)
         result["master_password"] = result["secret_decoded"]
+        return result
+
+    def decode_credit_card(self, secret_dict: Dict[str, Any]) -> Dict[str, Any]:
+        """Decode a credit card secret (type 0xC2, see creditCard.py).
+
+        Adds 'cc_label' (descriptor, name, first_digits & last_digits from the header label,
+        None if malformed) and 'cc_data' (number, exp, csc, given_name, additional_name &
+        family_name from the secret). If the secret cannot be decoded (e.g. export not allowed
+        or failed), 'cc_data' is None and 'cc_error' holds the reason.
+        """
+        logger.debug("Decoding credit card secret")  # do not log card data
+        result = secret_dict
+        result['cc_label'] = creditCard.get_label_dict(secret_dict)
+        result['cc_data'] = None
+        result['cc_error'] = ""
+        raw = secret_dict.get('secret', "")
+        try:
+            raw_bytes = binascii.unhexlify(raw)
+        except (binascii.Error, TypeError, ValueError):
+            # not hex: error message set when export is not allowed or failed
+            result['cc_error'] = str(raw)
+            return result
+        try:
+            result['cc_data'] = creditCard.decode_secret(raw_bytes)
+        except creditCard.CreditCardFormatError as e:
+            logger.error(f"Error decoding credit card secret: {e}")
+            result['cc_error'] = f"Failed to decode credit card: {e}"
         return result
 
     def decode_data(self, secret_dict: Dict[str, Any]) -> Dict[str, Any]:
@@ -1191,6 +1222,64 @@ class Controller:
             self.view.seedkeeper_secret_headers_need_update = True
 
         logger.debug(f"Data imported successfully with id: {sid} and fingerprint: {fingerprint}")
+        return sid, fingerprint
+
+    def import_credit_card(self, descriptor: str, name: str, number: str, exp_month: str, exp_year: str,
+                           csc: str):
+        """Import a credit card (type 0xC2, subtype 0x00, see creditCard.py).
+
+        The descriptor, cardholder name and first & last 4 digits of the number are stored in the
+        header label, the full number, expiry date (MMYY) and security code in the secret.
+        Raises ValueError if a field is invalid.
+        """
+        logger.debug("import_credit_card start")  # do not log card data
+
+        # validate & encode (raises ValueError with a user message)
+        label_bytes, secret_bytes = creditCard.build_credit_card(descriptor, name, number, exp_month, exp_year, csc)
+
+        # for v1, secret size is limited to 255 bytes (a credit card secret is much smaller)
+        if self.card_status.get('protocol_version') < 2:
+            if len(secret_bytes) > 255:
+                raise ValueError("Payload is too long for Seedkeeper v1 (max 255 bytes)!")
+
+        secret_type = TYPE_CREDIT_CARD
+        secret_subtype = creditCard.CREDIT_CARD_SUBTYPE
+        export_rights = 0x01  # export in plaintext allowed by default
+        secret_dic = {
+            'header': self.cc.make_header(secret_type, export_rights, label_bytes, subtype=secret_subtype),
+            'secret_list': list(secret_bytes)
+        }
+
+        # verify PIN
+        self.view.update_verify_pin()
+
+        # import encoded secret into card
+        try:
+            sid, fingerprint = self.cc.seedkeeper_import_secret(secret_dic)
+        except UnexpectedSW12Error as ex:
+            if "0x9c01" in str(ex):  # no memory left
+                raise ValueError("Not enough memory available!")
+            else:
+                raise
+
+        # update secret_headers if it is already populated and set flag
+        # if secret_headers is None, we will have to regenerate it completely
+        if self.view.secret_headers is not None:
+            label_list = list(label_bytes)
+            secret_header = {
+                'label': creditCard.label_title(creditCard.decode_label(label_bytes)),
+                'label_list': label_list,
+                'label_size': len(label_list),
+                'type': secret_type,
+                'subtype': secret_subtype,
+                'export_rights': export_rights,
+                'id': sid,
+                'fingerprint': fingerprint
+            }
+            self.view.secret_headers = [secret_header] + self.view.secret_headers  # prepend
+            self.view.seedkeeper_secret_headers_need_update = True
+
+        logger.info(f"Credit card imported successfully with id: {sid} and fingerprint: {fingerprint}")
         return sid, fingerprint
 
     def import_wallet_descriptor(self, label: str, wallet_descriptor: str):

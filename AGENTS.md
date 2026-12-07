@@ -47,6 +47,9 @@ Flat layout — all application modules live at the repo root (no Python package
 - `utils.py` — helpers: config path resolution, images, QR codes, entry/textbox visibility.
 - `passwordDerivation.py` — pure functions for passwords derived from a Seedkeeper master password
   (salt, LessPass/BIP39 rendering). Must stay byte-compatible with Seedkeeper-Agent's `derivation.py`.
+- `creditCard.py` — pure functions to encode/decode credit card secrets (type 0xC2: size-prefixed
+  label and secret fields, digits as packed BCD). Must stay byte-compatible with Seedkeeper-Agent's
+  `credit_card.py`.
 - `frame*.py` — one module per screen, each defining a `customtkinter.CTkFrame` subclass.
   Naming conventions:
   - `frameCard*` — card settings screens (setup PIN, change PIN, edit label, switch NFC,

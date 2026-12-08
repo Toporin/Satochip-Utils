@@ -15,7 +15,8 @@ from FrameSeedkeeperGenerateSecretSelectType import FrameSeedkeeperGenerateSecre
 from applicationMode import ApplicationMode
 import constants
 from constants import TYPE_PUBKEY, TYPE_DATA, TYPE_DESCRIPTOR, TYPE_2FA_SECRET, TYPE_ELECTRUM_MNEMONIC, \
-    TYPE_BIP39_MNEMONIC, TYPE_MASTERSEED, TYPE_PASSWORD, TYPE_MASTER_PASSWORD, TYPE_CREDIT_CARD
+    TYPE_BIP39_MNEMONIC, TYPE_MASTERSEED, TYPE_PASSWORD, TYPE_MASTER_PASSWORD, TYPE_CREDIT_CARD, \
+    TYPE_IDENTITY
 from controller import Controller
 from frameCardAbout import FrameCardAbout
 from frameCardAuthenticity import FrameCardAuthenticity
@@ -48,12 +49,14 @@ from frameSeedkeeperCardLogs import FrameSeedkeeperCardLogs
 from frameSeedkeeperGenerateMnemonic import FrameSeedkeeperGenerateMnemonic
 from frameSeedkeeperGeneratePassword import FrameSeedkeeperGeneratePassword
 from frameSeedkeeperImportCreditCard import FrameSeedkeeperImportCreditCard
+from frameSeedkeeperImportIdentity import FrameSeedkeeperImportIdentity
 from frameSeedkeeperImportMnemonic import FrameSeedkeeperImportMnemonic
 from frameSeedkeeperImportPassword import FrameSeedkeeperImportPassword
 from frameSeedkeeperImportSecret import FrameSeedkeeperImportSecret
 from frameSeedkeeperImportSimpleSecret import FrameSeedkeeperImportSimpleSecret
 from frameSeedkeeperListSecrets import FrameSeedkeeperListSecrets
 from frameSeedkeeperShowCreditCard import FrameSeedkeeperShowCreditCard
+from frameSeedkeeperShowIdentity import FrameSeedkeeperShowIdentity
 from frameSeedkeeperShowMasterPassword import FrameSeedkeeperShowMasterPassword
 from frameSeedkeeperShowMnemonic import FrameSeedkeeperShowMnemonic
 from frameSeedkeeperShowPassword import FrameSeedkeeperShowPasswordSecret
@@ -128,6 +131,7 @@ class View(customtkinter.CTk):
             self.seedkeeper_show_simple_secret_frame = None
             self.seedkeeper_show_master_password_frame = None
             self.seedkeeper_show_credit_card_frame = None
+            self.seedkeeper_show_identity_frame = None
             # seedkeeper generate secret
             self.seedkeeper_generate_secret_frame = None
             self.seedkeeper_generate_mnemonic_frame = None
@@ -139,6 +143,7 @@ class View(customtkinter.CTk):
             self.seedkeeper_import_descriptor_frame = None
             self.seedkeeper_import_data_frame = None
             self.seedkeeper_import_credit_card_frame = None
+            self.seedkeeper_import_identity_frame = None
             # seedkeeper logs
             self.seedkeeper_card_logs_frame = None
             # seedkeeper backup card
@@ -943,6 +948,8 @@ class View(customtkinter.CTk):
             self.show_master_password_secret(secret)
         elif secret_header['type'] == TYPE_CREDIT_CARD:
             self.show_credit_card_secret(secret)
+        elif secret_header['type'] == TYPE_IDENTITY:
+            self.show_identity_secret(secret)
         elif secret_header['type'] == TYPE_MASTERSEED:
             if secret['subtype'] == 0x00:
                 # masterseed only (no mnemonic provided)
@@ -987,6 +994,12 @@ class View(customtkinter.CTk):
             self.seedkeeper_show_credit_card_frame = FrameSeedkeeperShowCreditCard(self)
         self.seedkeeper_show_credit_card_frame.update_frame(secret)
         self.seedkeeper_show_credit_card_frame.tkraise()
+
+    def show_identity_secret(self, secret):
+        if self.seedkeeper_show_identity_frame is None:
+            self.seedkeeper_show_identity_frame = FrameSeedkeeperShowIdentity(self)
+        self.seedkeeper_show_identity_frame.update_frame(secret)
+        self.seedkeeper_show_identity_frame.tkraise()
 
     def show_simple_secret(self, secret):
         if self.seedkeeper_show_simple_secret_frame is None:
@@ -1042,6 +1055,11 @@ class View(customtkinter.CTk):
         if self.seedkeeper_import_credit_card_frame is None:
             self.seedkeeper_import_credit_card_frame = FrameSeedkeeperImportCreditCard(self)
         self.seedkeeper_import_credit_card_frame.tkraise()
+
+    def show_import_identity(self):
+        if self.seedkeeper_import_identity_frame is None:
+            self.seedkeeper_import_identity_frame = FrameSeedkeeperImportIdentity(self)
+        self.seedkeeper_import_identity_frame.tkraise()
 
     """ BACKUP CARD"""
 

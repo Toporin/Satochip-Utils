@@ -137,6 +137,7 @@ TYPE_2FA_SECRET = 0xB0
 TYPE_DATA = 0xC0
 TYPE_DESCRIPTOR = 0xC1
 TYPE_CREDIT_CARD = 0xC2
+TYPE_IDENTITY = 0xC3
 
 TYPE_DIC = {
     0x10: 'Masterseed',
@@ -153,7 +154,8 @@ TYPE_DIC = {
     0xB0: '2FA secret',
     0xC0: 'Data',
     0xC1: 'Wallet descriptor',
-    0xC2: 'Credit card'
+    0xC2: 'Credit card',
+    0xC3: 'Identity'
 }
 
 INS_DIC = {

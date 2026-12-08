@@ -50,6 +50,9 @@ Flat layout — all application modules live at the repo root (no Python package
 - `creditCard.py` — pure functions to encode/decode credit card secrets (type 0xC2: size-prefixed
   label and secret fields, digits as packed BCD). Must stay byte-compatible with Seedkeeper-Agent's
   `credit_card.py`.
+- `seedkeeperIdentity.py` — encode/decode identity secrets (type 0xC3, SeedKeeper Identity Object
+  Format) and validate the import form input. The encoder/decoder part comes from the reference
+  implementation (`seedkeeper_identity.py`) and must stay byte-compatible with it.
 - `frame*.py` — one module per screen, each defining a `customtkinter.CTkFrame` subclass.
   Naming conventions:
   - `frameCard*` — card settings screens (setup PIN, change PIN, edit label, switch NFC,
@@ -60,7 +63,8 @@ Flat layout — all application modules live at the repo root (no Python package
   - `frameSatochip*` — Satochip-specific screens (reset seed).
   - `frameSatodime*` — overview, vault, seal/unseal/reset screens.
   - `frameSatocash*` — balances, token import/export screens.
-  - `frameWidget*` — reusable widgets (header, labels, canvas table used by all lists, asset table, ...).
+  - `frameWidget*` — reusable widgets (header, labels, canvas table used by all lists, asset table,
+    scrollable frame for long forms, ...).
   - Note: `FrameSeedkeeperGenerateSecretSelectType.py` deviates with a leading capital F.
 - `pictures_db/` — PNG/JPG assets loaded at runtime via relative paths (`./pictures_db/...`).
 - `package/` — PyInstaller spec and per-platform build scripts (see Build & release).

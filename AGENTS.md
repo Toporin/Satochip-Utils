@@ -127,10 +127,18 @@ manual dispatches (SIGN flag), the Windows exe is code-signed with Azure Artifac
 (`Azure/artifact-signing-action`, `AZURE_*` secrets) and the macOS app+DMG are signed/notarized
 with a Developer ID certificate (`MACOS_*` secrets, keychain set up in the workflow); artifacts
 are uploaded with a `-signed` suffix in that case, `-unsigned` otherwise. Linux builds are not
-signed.
+signed. The macOS jobs rename the DMG to `Satochip-Utils-mac-<arch>-<VERSION>.dmg`.
+
+On tag pushes, the `release` job (after all four builds succeed) creates a **draft** GitHub
+release named after the tag, with the four packages (Windows exe, Linux binary, both DMGs) and a
+`SHA256SUMS` file; the notes are the `# [VERSION]` section of `CHANGELOG.md` plus a package list.
+Tags containing `-` (e.g. `v0.4.0-beta`) are marked as pre-releases. A warning is emitted if the tag
+(minus its `v` prefix) differs from `version.py`. Re-running the job on an existing release only
+replaces its packages. The draft must be reviewed and published manually.
 
 Releases follow Semantic Versioning; changes are tracked in `CHANGELOG.md`
-(Keep a Changelog format). Bump `version.py` to cut a release.
+(Keep a Changelog format). Bump `version.py` and add its `# [VERSION]` section to `CHANGELOG.md`,
+then push a `vX.Y.Z` tag to cut a release.
 
 ## Code style conventions
 

@@ -1,6 +1,9 @@
 
 name: Building Satochip-Utils binaries
 
+# Builds the Windows exe, the Linux binary and the macOS DMGs (Intel and Apple Silicon).
+# Windows and macOS builds are signed on tags and manual runs.
+# A tag also creates a draft GitHub release with the packages (see the 'release' job).
 
 on:
   push:
@@ -127,6 +130,12 @@ jobs:
       run: |
         chmod +x ./package/Build-Mac.sh
         ./package/Build-Mac.sh
+    - name: Give the DMG a name with the architecture and version
+      # both macOS jobs build dist/satochip_utils.dmg: the release needs distinct names
+      run: |
+        VERSION=$(python3 -c 'from version import VERSION; print(VERSION)')
+        mv dist/satochip_utils.dmg "dist/Satochip-Utils-mac-$(uname -m)-$VERSION.dmg"
+        ls -l dist/
     - name: 'Archive MacOS bin'
       uses: actions/upload-artifact@v4
       with:
@@ -181,9 +190,84 @@ jobs:
         run: |
           chmod +x ./package/Build-Mac.sh
           ./package/Build-Mac.sh
+      - name: Give the DMG a name with the architecture and version
+        # both macOS jobs build dist/satochip_utils.dmg: the release needs distinct names
+        run: |
+          VERSION=$(python3 -c 'from version import VERSION; print(VERSION)')
+          mv dist/satochip_utils.dmg "dist/Satochip-Utils-mac-$(uname -m)-$VERSION.dmg"
+          ls -l dist/
       - name: 'Archive MacOS bin'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.SIGN == 'true' && 'macdist-arm64-signed' || 'macdist-arm64-unsigned' }}
           path: |
             dist/
+
+  release:
+    # draft release with the packages of all platforms, when a tag is pushed
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [ build_win, build_linux, build_mac_x86-64, build_mac_arm64 ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4  # for version.py and CHANGELOG.md
+    - uses: actions/download-artifact@v4
+      with:
+        path: artifacts  # one folder per artifact
+    - name: Collect the packages
+      run: |
+        mkdir release
+        # top-level files of each dist/ folder only: the macOS .app bundle is a folder, the DMG holds it
+        find artifacts -mindepth 2 -maxdepth 2 -type f \
+          \( -name 'Satochip-Utils-win-*.exe' -o -name 'Satochip-Utils-linux-*' -o -name 'Satochip-Utils-mac-*.dmg' \) \
+          -exec cp -- {} release/ \;
+        ls -l release/
+        COUNT=$(ls release | wc -l)
+        if [ "$COUNT" -ne 4 ]; then
+          echo "::error::Expected 4 packages (Windows, Linux, macOS x86_64 and arm64), found $COUNT"
+          exit 1
+        fi
+        cd release
+        sha256sum -- * > SHA256SUMS
+    - name: Prepare the release notes from CHANGELOG.md
+      run: |
+        VERSION=$(python3 -c 'from version import VERSION; print(VERSION)')
+        TAG="${{ github.ref_name }}"
+        if [ "${TAG#v}" != "$VERSION" ]; then
+          echo "::warning::Tag $TAG does not match the version in version.py ($VERSION)"
+        fi
+        # section '# [VERSION]' of CHANGELOG.md, up to the next version
+        awk -v header="# [$VERSION]" '
+          index($0, "# [") == 1 { if (found) exit; if (index($0, header) == 1) { found = 1; next } }
+          found { print }
+        ' CHANGELOG.md > notes.md
+        if [ ! -s notes.md ]; then
+          echo "::warning::No section for version $VERSION in CHANGELOG.md"
+          echo "Satochip-Utils $VERSION." > notes.md
+        fi
+        cat >> notes.md <<'EOF'
+
+        ## Packages
+
+        - Windows: `Satochip-Utils-win-*.exe` (signed)
+        - macOS: `Satochip-Utils-mac-x86_64-*.dmg` (Intel) and `Satochip-Utils-mac-arm64-*.dmg` (Apple Silicon), signed and notarized
+        - Linux: `Satochip-Utils-linux-x86_64-*` (built on Ubuntu 22.04, not signed): make it executable with `chmod +x` before running it
+
+        `SHA256SUMS` lists the SHA-256 checksums of the packages.
+        EOF
+        cat notes.md
+    - name: Create a draft release with the packages
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        TAG="${{ github.ref_name }}"
+        if gh release view "$TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+          # e.g. job re-run: replace the packages of the existing release, keep its notes
+          gh release upload "$TAG" --repo "${{ github.repository }}" --clobber release/*
+        else
+          PRERELEASE=""
+          case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac  # e.g. v0.4.0-beta
+          gh release create "$TAG" --repo "${{ github.repository }}" --draft $PRERELEASE \
+            --title "Satochip-Utils $TAG" --notes-file notes.md release/*
+        fi

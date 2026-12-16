@@ -2,8 +2,11 @@ import customtkinter
 import logging
 
 import constants
+import creditCard
+import seedkeeperIdentity
 from constants import (DEFAULT_BG_COLOR, TYPE_MASTERSEED, TYPE_DIC,
-                       TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_PASSWORD, TYPE_DESCRIPTOR, TYPE_DATA)
+                       TYPE_BIP39_MNEMONIC, TYPE_ELECTRUM_MNEMONIC, TYPE_PASSWORD, TYPE_DESCRIPTOR, TYPE_DATA,
+                       TYPE_CREDIT_CARD, TYPE_IDENTITY)
 from frameWidgetCanvasTable import FrameWidgetCanvasTable
 from frameWidgetHeader import FrameWidgetHeader
 
@@ -16,6 +19,8 @@ FILTER_TYPES = {
     "Password": {TYPE_PASSWORD, 0x91},  # password & master password
     "Descriptors": {TYPE_DESCRIPTOR},
     "Data": {TYPE_DATA},
+    "Credit card": {TYPE_CREDIT_CARD},
+    "Identity": {TYPE_IDENTITY},
 }
 # delay before filtering after a keystroke in the search field, to coalesce fast typing
 SEARCH_DEBOUNCE_MS = 150
@@ -43,6 +48,21 @@ def get_secret_type_name(secret) -> str:
     if secret['type'] == TYPE_MASTERSEED and secret.get('subtype') == 0x01:
         return "Mnemonic"
     return TYPE_DIC.get(secret['type'], "Unknown type")
+
+
+def get_secret_label(secret) -> str:
+    # label shown in the table
+    if secret['type'] == TYPE_CREDIT_CARD and secret.get('subtype') == creditCard.CREDIT_CARD_SUBTYPE:
+        # structured label: descriptor - name - first_digits **** **** last_digits
+        label_dict = creditCard.get_label_dict(secret)
+        if label_dict is not None:
+            return creditCard.label_title(label_dict)
+    if secret['type'] == TYPE_IDENTITY and secret.get('subtype') == seedkeeperIdentity.SUBTYPE_DEFAULT:
+        # structured label: descriptor - name - email
+        identity = seedkeeperIdentity.header_from_secret_header(secret)
+        if identity is not None:
+            return seedkeeperIdentity.list_title(identity)
+    return str(secret.get('label', ""))
 
 
 class FrameSeedkeeperListSecrets(customtkinter.CTkFrame):
@@ -117,7 +137,7 @@ class FrameSeedkeeperListSecrets(customtkinter.CTkFrame):
     def update_frame(self, secret_headers):
         self.secret_rows = []
         for secret in secret_headers:
-            label = str(secret.get('label', ""))
+            label = get_secret_label(secret)
             self.secret_rows.append({
                 'data': secret,
                 'values': [str(secret['id']), get_secret_type_name(secret), label],

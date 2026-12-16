@@ -10,13 +10,13 @@ the Satochip family of javacard-based smart cards, from a standard PC/SC card re
 - **Satodime** — bearer crypto vaults (seal/unseal/reset vaults for BTC, ETH, BCH, LTC, Polygon, Counterparty).
 - **Satocash** — Cashu e-cash token card (balances, import/export tokenv4).
 
-License: GPLv3. Current version: `0.4.2` (single source of truth in `version.py`).
+License: GPLv3. Current version: `0.4.3` (single source of truth in `version.py`).
 
 ## Tech stack
 
 - **Python 3** (>= 3.8 per `setup.py`; CI builds on 3.10–3.12).
 - **GUI**: `customtkinter` 5.2.2 (Tkinter wrapper) + `Pillow`. Fixed 1000x600 window.
-- **Smart card communication**: `pysatochip` 0.18.9 (`CardConnector`, APDUs) on top of `pyscard` (PC/SC).
+- **Smart card communication**: `pysatochip` 0.18.10 (`CardConnector`, APDUs) on top of `pyscard` (PC/SC).
   Card insertion/removal is detected via pyscard's `CardMonitor`/`CardObserver`.
 - **Blockchains**: `pycryptotools` 0.4.1 (coin/address/explorer logic), `mnemonic` (BIP39).
 - **Misc**: `pyqrcode`, `cbor2` (Cashu token serialization), `ndeflib` (imported as `ndef`, NDEF record encoding).
@@ -45,6 +45,14 @@ Flat layout — all application modules live at the repo root (no Python package
 - `constants.py` — UI colors, coin/Slip44 dicts, Seedkeeper secret type / instruction /
   response dictionaries, debug addresses.
 - `utils.py` — helpers: config path resolution, images, QR codes, entry/textbox visibility.
+- `passwordDerivation.py` — pure functions for passwords derived from a Seedkeeper master password
+  (salt, LessPass/BIP39 rendering). Must stay byte-compatible with Seedkeeper-Agent's `derivation.py`.
+- `creditCard.py` — pure functions to encode/decode credit card secrets (type 0xC2: size-prefixed
+  label and secret fields, digits as packed BCD). Must stay byte-compatible with Seedkeeper-Agent's
+  `credit_card.py`.
+- `seedkeeperIdentity.py` — encode/decode identity secrets (type 0xC3, SeedKeeper Identity Object
+  Format) and validate the import form input. The encoder/decoder part comes from the reference
+  implementation (`seedkeeper_identity.py`) and must stay byte-compatible with it.
 - `frame*.py` — one module per screen, each defining a `customtkinter.CTkFrame` subclass.
   Naming conventions:
   - `frameCard*` — card settings screens (setup PIN, change PIN, edit label, switch NFC,
@@ -55,7 +63,8 @@ Flat layout — all application modules live at the repo root (no Python package
   - `frameSatochip*` — Satochip-specific screens (reset seed).
   - `frameSatodime*` — overview, vault, seal/unseal/reset screens.
   - `frameSatocash*` — balances, token import/export screens.
-  - `frameWidget*` — reusable widgets (header, labels, canvas table used by all lists, asset table, ...).
+  - `frameWidget*` — reusable widgets (header, labels, canvas table used by all lists, asset table,
+    scrollable frame for long forms, ...).
   - Note: `FrameSeedkeeperGenerateSecretSelectType.py` deviates with a leading capital F.
 - `pictures_db/` — PNG/JPG assets loaded at runtime via relative paths (`./pictures_db/...`).
 - `package/` — PyInstaller spec and per-platform build scripts (see Build & release).
@@ -118,10 +127,18 @@ manual dispatches (SIGN flag), the Windows exe is code-signed with Azure Artifac
 (`Azure/artifact-signing-action`, `AZURE_*` secrets) and the macOS app+DMG are signed/notarized
 with a Developer ID certificate (`MACOS_*` secrets, keychain set up in the workflow); artifacts
 are uploaded with a `-signed` suffix in that case, `-unsigned` otherwise. Linux builds are not
-signed.
+signed. The macOS jobs rename the DMG to `Satochip-Utils-mac-<arch>-<VERSION>.dmg`.
+
+On tag pushes, the `release` job (after all four builds succeed) creates a **draft** GitHub
+release named after the tag, with the four packages (Windows exe, Linux binary, both DMGs) and a
+`SHA256SUMS` file; the notes are the `# [VERSION]` section of `CHANGELOG.md` plus a package list.
+Tags containing `-` (e.g. `v0.4.0-beta`) are marked as pre-releases. A warning is emitted if the tag
+(minus its `v` prefix) differs from `version.py`. Re-running the job on an existing release only
+replaces its packages. The draft must be reviewed and published manually.
 
 Releases follow Semantic Versioning; changes are tracked in `CHANGELOG.md`
-(Keep a Changelog format). Bump `version.py` to cut a release.
+(Keep a Changelog format). Bump `version.py` and add its `# [VERSION]` section to `CHANGELOG.md`,
+then push a `vX.Y.Z` tag to cut a release.
 
 ## Code style conventions
 

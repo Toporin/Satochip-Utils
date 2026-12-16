@@ -30,12 +30,12 @@ class FrameSeedkeeperGeneratePassword(customtkinter.CTkFrame):
             self.header.place(relx=0.05, rely=0.05, anchor="nw")
 
             # label
-            self.label = master.create_label("Label*:", frame=self)
+            self.label = master.create_label("Label:", frame=self)
             self.label.place(relx=0.05, rely=0.20, anchor="nw")
 
             self.label_entry = master.create_entry(frame=self)
             self.label_entry.configure(width=400)
-            self.label_entry.configure(placeholder_text="Enter label")
+            self.label_entry.configure(placeholder_text="Enter label (optional)")
             self.label_entry.place(relx=0.15, rely=0.20, anchor="nw")
 
             # login field (opt)

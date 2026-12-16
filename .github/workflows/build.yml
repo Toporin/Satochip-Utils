@@ -98,7 +98,6 @@ jobs:
     - name: Install dependencies
       run: |
         brew install swig
-        brew install python-tk
     - name: inject API keys in config file
       run: |
         printf '%s' '${{ secrets.API_KEYS }}' > api_keys.ini
@@ -158,7 +157,6 @@ jobs:
       - name: Install dependencies
         run: |
           brew install swig
-          brew install python-tk
       - name: inject API keys in config file
         run: |
           printf '%s' '${{ secrets.API_KEYS }}' > api_keys.ini
